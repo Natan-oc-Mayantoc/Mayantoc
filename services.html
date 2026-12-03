@@ -174,7 +174,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" id="svcSearch" placeholder="Hanapin ang serbisyo o tanggapan…" aria-label="Hanapin ang serbisyo" autocomplete="off" />
           </div>
-          <div class="brgy-count" id="svcCount">8 serbisyo</div>
+          <div class="brgy-count" id="svcCount">21 serbisyo</div>
+        </div>
+        <div class="chips reveal" id="svcChips" role="group" aria-label="I-filter ayon sa palapag">
+          <button type="button" class="chip active" data-f="all">Lahat</button>
+          <button type="button" class="chip" data-f="1">1st Floor</button>
+          <button type="button" class="chip" data-f="2">2nd Floor</button>
+          <button type="button" class="chip" data-f="x">Iba pang lokasyon</button>
         </div>
 
         <div class="services-list" id="svcList"></div>
@@ -182,6 +188,17 @@
     </section>
 
     <section class="section section--tint">
+      <div class="container">
+        <div class="section__header reveal">
+          <div class="section__label">Saan ang opisina?</div>
+          <h2 class="section__title">Directory ng munisipyo</h2>
+          <p class="section__sub">Ayon sa mga karatula sa loob ng munisipyo. Pindutin ang may “Requirements” para makita ang kailangan.</p>
+        </div>
+        <div class="dir-grid" id="dirGrid"></div>
+      </div>
+    </section>
+
+    <section class="section section">
       <div class="container">
         <div class="section__header reveal">
           <div class="section__label">Bago kayo pumunta</div>
@@ -280,27 +297,50 @@
   (function () {
     const D = MAY.DATA, I = MAY.ICONS, $ = MAY.$;
     const list = $('#svcList'), count = $('#svcCount'), search = $('#svcSearch');
+    let filter = 'all';
+    document.querySelectorAll('#svcChips .chip').forEach(c => c.addEventListener('click', () => {
+      filter = c.dataset.f;
+      document.querySelectorAll('#svcChips .chip').forEach(x => x.classList.toggle('active', x === c));
+      render();
+    }));
 
     function render() {
       const q = search.value.toLowerCase().trim();
-      const rows = D.services.filter(s =>
-        s.name.toLowerCase().includes(q) || s.office.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q));
+      const key = s => (s.floor || '').startsWith('1st') ? '1' : (s.floor || '').startsWith('2nd') ? '2' : 'x';
+      const rows = D.services.map((s, i) => ({ s, i })).filter(({ s }) =>
+        (filter === 'all' || key(s) === filter) &&
+        (s.name + ' ' + s.office + ' ' + s.desc + ' ' + (s.floor || '')).toLowerCase().includes(q));
       count.textContent = rows.length + ' serbisyo';
       if (!rows.length) {
         list.innerHTML = '<div class="brgy-empty">Walang tugma. Subukan ang ibang salita — halimbawa "permit" o "kalusugan".</div>';
         return;
       }
-      list.innerHTML = rows.map((s, i) => `
-        <div class="service-row reveal">
-          <div class="service-row__num">${String(i + 1).padStart(2, '0')}</div>
+      list.innerHTML = rows.map(({ s, i }, n) => `
+        <div class="service-row service-row--btn reveal" role="button" tabindex="0" data-open="service:${i}" aria-label="Tingnan ang requirements ng ${s.name}">
+          <div class="service-row__num">${String(n + 1).padStart(2, '0')}</div>
           <div>
             <div class="service-row__name">${s.name}</div>
-            <div class="service-row__reqs">${s.office}</div>
+            <div class="service-row__reqs">${s.office}${s.floor ? '<span class="service-row__floor">' + s.floor.split(' (')[0] + '</span>' : ''}</div>
           </div>
           <div class="service-row__desc">${s.desc}<div class="service-row__reqs"><strong>Dala:</strong> ${s.reqs}</div></div>
+          <span class="service-row__tag">Requirements</span>
           <div class="service-row__arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${I.arrow}</svg></div>
         </div>`).join('');
       MAY.observeReveals(list);
+    }
+
+    const dirGrid = $('#dirGrid');
+    if (dirGrid) {
+      dirGrid.innerHTML = D.directory.map((f, fi) => `
+        <article class="dir-card reveal">
+          <div class="dir-card__floor">
+            <div class="dir-card__badge"><b>${fi + 1}</b><small>Floor</small></div>
+            <div><div class="dir-card__title">${f.floor}</div><div class="dir-card__sub">Municipal Hall ng Mayantoc</div></div>
+          </div>
+          <ul class="dir-list">${f.offices.map(o => o.svc != null
+            ? `<li><button type="button" class="dir-item dir-item--link" data-open="service:${o.svc}"><span>${o.name}</span><span class="dir-item__go">Requirements</span></button></li>`
+            : `<li><div class="dir-item"><span>${o.name}</span></div></li>`).join('')}</ul>
+        </article>`).join('');
     }
     search.addEventListener('input', render);
     render();

@@ -277,8 +277,8 @@
 
   (function () {
     const D = MAY.DATA, I = MAY.ICONS, $ = MAY.$;
-    $('#eventsTimeline').innerHTML = D.events.map(ev => `
-      <div class="event-row reveal">
+    $('#eventsTimeline').innerHTML = D.events.map((ev, i) => `
+      <div class="event-row reveal" role="button" tabindex="0" data-open="event:${i}" aria-label="Tingnan ang detalye: ${ev.title}">
         <div class="event-row__date">
           <div class="event-row__month">${ev.month}</div>
           <div class="event-row__day">${ev.day}</div>

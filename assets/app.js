@@ -58,9 +58,14 @@
     smooth.active = true;
     document.documentElement.style.scrollBehavior = 'auto';
 
+    // Kapag may bukas na modal, menu, o search: huwag pakialaman ang scroll — sa loob nila dapat mag-scroll
+    const overlayOpen = e => document.documentElement.classList.contains('mdl-lock') ||
+      document.body.style.overflow === 'hidden' ||
+      !!(e.target && e.target.closest && e.target.closest('.mdl, .drawer, #searchOverlay, .a11y-panel, .leaflet-container'));
+
     window.addEventListener('wheel', e => {
-      if (document.body.style.overflow === 'hidden') return;
-      if (e.ctrlKey) return;                                  
+      if (overlayOpen(e)) { smooth.target = smooth.current = window.scrollY; return; }
+      if (e.ctrlKey) return;
       e.preventDefault();
       smooth.target = Math.min(maxScroll(), Math.max(0, smooth.target + e.deltaY));
       requestTick();
@@ -68,6 +73,7 @@
 
     window.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select')) return;
+      if (overlayOpen(e)) return;
       const step = window.innerHeight * 0.85;
       const map = { PageDown: step, PageUp: -step, ArrowDown: 110, ArrowUp: -110, Home: -1e7, End: 1e7 };
       if (e.key === ' ' && !e.target.closest('button, a')) map[' '] = step;
@@ -398,4 +404,168 @@
     const html = items.map(t => `<div class="marquee__item">${t}</div>`).join('');
     mq.innerHTML = html + html;
   }
+})();
+
+/* ==================================================================
+   DETAIL MODAL — serbisyo, balita, events, transparency, mapa
+   Gamitin: <a data-open="service:0"> / "news:2" / "event:1" / "transparency:3" / "map"
+   ================================================================== */
+(function () {
+  'use strict';
+  const MAY = window.MAY = window.MAY || {};
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const svg = (p, w = 18) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const ICON = {
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    pin:   '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    coin:  '<circle cx="12" cy="12" r="10"/><path d="M14.8 9a2 2 0 0 0-1.8-1h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/>',
+    info:  '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    link:  '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    x:     '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+  };
+
+  /* ---------- shell (isang beses lang gagawin) ---------- */
+  let root, body, dialog, lastFocus = null;
+  function build() {
+    if (root) return;
+    root = document.createElement('div');
+    root.className = 'mdl';
+    root.id = 'mdl';
+    root.setAttribute('aria-hidden', 'true');
+    root.innerHTML = `
+      <div class="mdl__backdrop" data-mdl-close></div>
+      <div class="mdl__dialog" role="dialog" aria-modal="true" aria-labelledby="mdlTitle" tabindex="-1">
+        <button type="button" class="mdl__close" data-mdl-close aria-label="Isara">${svg(ICON.x, 18)}</button>
+        <div class="mdl__scroll" id="mdlBody"></div>
+      </div>`;
+    document.body.appendChild(root);
+    body = root.querySelector('#mdlBody');
+    dialog = root.querySelector('.mdl__dialog');
+    root.addEventListener('click', e => { if (e.target.closest('[data-mdl-close]')) close(); });
+  }
+
+  function open(html) {
+    build();
+    body.innerHTML = html;
+    body.scrollTop = 0;
+    lastFocus = document.activeElement;
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
+    document.documentElement.classList.add('mdl-lock');
+    setTimeout(() => dialog.focus({ preventScroll: true }), 30);
+  }
+  function close() {
+    if (!root || !root.classList.contains('open')) return;
+    root.classList.remove('open');
+    root.setAttribute('aria-hidden', 'true');
+    document.documentElement.classList.remove('mdl-lock');
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+
+  /* ---------- maliliit na piyesa ---------- */
+  const head = (eyebrow, title, sub) => `
+    <header class="mdl__head">
+      <div class="mdl__eyebrow">${esc(eyebrow)}</div>
+      <h2 class="mdl__title" id="mdlTitle">${esc(title)}</h2>
+      ${sub ? `<p class="mdl__sub">${sub}</p>` : ''}
+    </header>`;
+  const sec = (title, inner) => `<section class="mdl__sec"><h3 class="mdl__sec-title">${esc(title)}</h3>${inner}</section>`;
+  const checks = arr => `<ul class="mdl__list">${arr.map(t => `<li><span class="mdl__tick">${svg(ICON.check, 14)}</span><span>${esc(t)}</span></li>`).join('')}</ul>`;
+  const steps = arr => `<ol class="mdl__steps">${arr.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`;
+  const fact = (icon, label, val) => `<div class="mdl__fact"><span class="mdl__fact-ico">${svg(ICON[icon], 18)}</span><div><div class="mdl__fact-label">${esc(label)}</div><div class="mdl__fact-val">${esc(val)}</div></div></div>`;
+  const note = t => `<div class="mdl__note">${svg(ICON.info, 18)}<span>${esc(t)}</span></div>`;
+  const actions = inner => `<div class="mdl__actions">${inner}</div>`;
+  const closeBtn = `<button type="button" class="btn btn--ghost" data-mdl-close>Isara</button>`;
+
+  /* ---------- mga uri ng laman ---------- */
+  const builders = {
+    service(i) {
+      const s = MAY.DATA.services[i]; if (!s) return null;
+      return head('Serbisyo', s.name, esc(s.desc)) + `<div class="mdl__content">
+        <div class="mdl__facts">
+          ${fact('pin', 'Tanggapan', s.office + (s.floor ? ' · ' + s.floor : ''))}
+          ${fact('clock', 'Oras ng opisina', 'Lunes–Biyernes, 8:00 AM – 5:00 PM')}
+          ${fact('coin', 'Bayarin', s.fee || 'Itanong sa tanggapan')}
+          ${fact('clock', 'Haba ng proseso', s.time || 'Itanong sa tanggapan')}
+        </div>
+        ${sec('Mga kailangan (requirements)', checks(s.reqList || [s.reqs]))}
+        ${s.steps && s.steps.length ? sec('Paano gawin', steps(s.steps)) : ''}
+        ${note(s.note || 'Gabay lamang ito. Kumpirmahin sa tanggapan bago pumunta.')}
+        ${actions(`<a class="btn btn--primary" href="contact.html">Makipag-ugnayan ${svg('<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>', 16)}</a>${closeBtn}`)}
+      </div>`;
+    },
+    news(i) {
+      const n = MAY.DATA.news[i]; if (!n) return null;
+      const paras = (n.body && n.body.length ? n.body : [n.excerpt]).map(t => `<p>${esc(t)}</p>`).join('');
+      return `${n.img ? `<div class="mdl__media"><img src="${esc(n.img)}" alt="" /></div>` : ''}` +
+        head(n.cat + ' · ' + n.date, n.title) + `<div class="mdl__content mdl__prose">${paras}
+        ${actions(`<a class="btn btn--primary" href="news.html">Lahat ng balita</a>${closeBtn}`)}</div>`;
+    },
+    event(i) {
+      const e = MAY.DATA.events[i]; if (!e) return null;
+      return head('Event · ' + e.day + ' ' + e.month, e.title, esc(e.desc || '')) + `<div class="mdl__content">
+        <div class="mdl__facts">
+          ${fact('clock', 'Petsa', e.day + ' ' + e.month)}
+          ${fact('clock', 'Oras', e.time || 'Ilalagay pa')}
+          ${fact('pin', 'Lugar', e.location)}
+        </div>
+        ${e.notes && e.notes.length ? sec('Paalala', checks(e.notes)) : ''}
+        ${actions(`<a class="btn btn--primary" href="contact.html">Magtanong</a>${closeBtn}`)}
+      </div>`;
+    },
+    transparency(i) {
+      const t = MAY.DATA.transparency[i]; if (!t) return null;
+      const docs = (t.docs || []).map(d => d.url
+        ? `<a class="mdl__doc" href="${esc(d.url)}" target="_blank" rel="noopener"><span>${esc(d.name)}</span><span class="mdl__doc-act">Buksan ${svg(ICON.link, 15)}</span></a>`
+        : `<div class="mdl__doc mdl__doc--off"><span>${esc(d.name)}</span><span class="mdl__badge">Malapit na</span></div>`).join('');
+      return head('Transparency', t.title, esc(t.desc)) + `<div class="mdl__content">
+        ${sec('Mga dokumento', `<div class="mdl__docs">${docs || '<p>Wala pang nakalistang dokumento.</p>'}</div>`)}
+        ${note('Maaari ring humiling ng kopya nang personal sa munisipyo o sa pamamagitan ng contact form.')}
+        ${actions(`<a class="btn btn--primary" href="contact.html">Humiling ng dokumento</a>${closeBtn}`)}
+      </div>`;
+    },
+    award(i) {
+      const a = MAY.DATA.awards[i]; if (!a) return null;
+      return head('Parangal · ' + a.year, a.title, esc(a.from)) + `<div class="mdl__content">
+        <div class="mdl__facts">
+          ${fact('clock', 'Taon', a.year)}
+          ${fact('pin', 'Ibinigay ng', a.from)}
+        </div>
+        ${sec('Tungkol sa parangal', `<div class="mdl__prose"><p>${esc(a.body)}</p></div>`)}
+        ${actions(`<a class="btn btn--primary" href="awards.html">Lahat ng parangal</a>${closeBtn}`)}
+      </div>`;
+    },
+    map(src) {
+      return `<div class="mdl__media mdl__media--map"><img src="${esc(src || '')}" alt="Mapa ng Mayantoc" /></div>`;
+    }
+  };
+
+  MAY.openModal = function (key, extra) {
+    const [type, arg] = String(key).split(':');
+    const fn = builders[type]; if (!fn) return;
+    const html = type === 'map' ? fn(extra) : fn(parseInt(arg, 10));
+    if (html) open(html);
+  };
+  MAY.closeModal = close;
+
+  /* ---------- delegated click / keyboard ---------- */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-open]');
+    if (!t) return;
+    e.preventDefault();
+    MAY.openModal(t.getAttribute('data-open'), t.getAttribute('data-src'));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { close(); return; }
+    const t = e.target.closest && e.target.closest('[data-open][role="button"]');
+    if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); return; }
+    if (e.key === 'Tab' && root && root.classList.contains('open')) {
+      const f = Array.from(dialog.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(x => x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
 })();

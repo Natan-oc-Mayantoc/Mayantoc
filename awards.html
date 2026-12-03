@@ -297,13 +297,14 @@
     const D = MAY.DATA, I = MAY.ICONS, $ = MAY.$;
     MAY.carousel({ root: '#awardCarousel', slides: D.awardsGallery, interval: 5200 });
 
-    $('#awardGrid').innerHTML = D.awards.map(a => `
-      <article class="award-card reveal">
+    $('#awardGrid').innerHTML = D.awards.map((a, i) => `
+      <article class="award-card award-card--btn reveal" role="button" tabindex="0" data-open="award:${i}" aria-label="Tingnan ang detalye: ${a.title}">
         <div class="award-card__ribbon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I.trophy}</svg></div>
         <div class="award-card__year">${a.year}</div>
         <h3 class="award-card__title">${a.title}</h3>
         <p class="award-card__body">${a.body}</p>
         <div class="award-card__from">${a.from}</div>
+        <span class="award-card__more">Tingnan ang detalye <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${I.arrow}</svg></span>
       </article>`).join('');
 
     MAY.observeReveals();

@@ -69,7 +69,6 @@
       </nav>
 
       <div class="header__actions">
-        <!-- LIVE CLOCK -->
         <div class="header__clock" id="live-clock" aria-live="off">
           <span class="header__clock-date">--</span>
           <span class="header__clock-time">--:--</span>
@@ -203,7 +202,7 @@
             <div class="float-card__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             </div>
-            <div><div class="float-card__num">8–5</div><div class="float-card__label">Lunes–Biyernes</div></div>
+            <div><div class="float-card__num">8 – 5</div><div class="float-card__label">Lunes–Biyernes</div></div>
           </div>
         </div>
       </div>
@@ -356,7 +355,6 @@
   (function () {
     const D = MAY.DATA, I = MAY.ICONS, $ = MAY.$;
 
-    // 3D tilt on the hero image (pointer devices only)
     const wrap = $('#carouselWrap'), hero = $('.hero');
     if (wrap && hero && !MAY.isTouch && !MAY.reduced) {
       hero.addEventListener('mousemove', e => {
@@ -369,7 +367,7 @@
     }
 
     $('#servicesList').innerHTML = D.services.slice(0, 5).map((s, i) => `
-      <a class="service-row reveal" href="services.html">
+      <a class="service-row reveal" href="services.html" data-open="service:${i}">
         <div class="service-row__num">${String(i + 1).padStart(2, '0')}</div>
         <div class="service-row__name">${s.name}</div>
         <div class="service-row__desc">${s.desc}</div>
@@ -377,7 +375,8 @@
       </a>`).join('');
 
     const f = D.news[0];
-    $('#newsFeatured').innerHTML = `
+    const nf = $('#newsFeatured'); nf.setAttribute('role','button'); nf.tabIndex = 0; nf.setAttribute('data-open','news:0');
+    nf.innerHTML = `
       <div class="news-featured__img"><img src="${f.img}" alt="" loading="lazy" /></div>
       <div class="news-featured__body">
         <div class="news-featured__meta">
@@ -386,13 +385,13 @@
         </div>
         <h3 class="news-featured__title">${f.title}</h3>
         <p class="news-featured__excerpt">${f.excerpt}</p>
-        <a class="news-featured__link" href="news.html">Basahin
+        <a class="news-featured__link" href="news.html" data-open="news:0">Basahin
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${I.arrow}</svg>
         </a>
       </div>`;
 
     $('#newsSideList').innerHTML = D.news.slice(1, 5).map((n, i) => `
-      <a class="news-side__item" href="news.html">
+      <a class="news-side__item" href="news.html" data-open="news:${i + 1}">
         <span class="news-side__num">${String(i + 2).padStart(2, '0')}</span>
         <div class="news-side__body">
           <div class="news-side__title">${n.title}</div>
@@ -401,8 +400,8 @@
         <span class="news-side__arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${I.arrow}</svg></span>
       </a>`).join('');
 
-    $('#transparencyGrid').innerHTML = D.transparency.map(t => `
-      <a class="transparency-card reveal" href="transparency.html">
+    $('#transparencyGrid').innerHTML = D.transparency.map((t, i) => `
+      <a class="transparency-card reveal" href="transparency.html" data-open="transparency:${i}">
         <div class="transparency-card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[t.icon]}</svg></div>
         <h3 class="transparency-card__title">${t.title}</h3>
         <p class="transparency-card__desc">${t.desc}</p>

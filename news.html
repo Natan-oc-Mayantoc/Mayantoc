@@ -257,7 +257,8 @@
   (function () {
     const D = MAY.DATA, I = MAY.ICONS, $ = MAY.$;
     const f = D.news[0];
-    $('#newsFeatured').innerHTML = `
+    const nf = $('#newsFeatured'); nf.setAttribute('role','button'); nf.tabIndex = 0; nf.setAttribute('data-open','news:0'); nf.setAttribute('aria-label','Basahin: ' + f.title);
+    nf.innerHTML = `
       <div class="news-featured__img"><img src="${f.img}" alt="" loading="lazy" /></div>
       <div class="news-featured__body">
         <div class="news-featured__meta">
@@ -272,7 +273,7 @@
       </div>`;
 
     $('#newsSideList').innerHTML = D.news.slice(1, 5).map((n, i) => `
-      <div class="news-side__item">
+      <div class="news-side__item" role="button" tabindex="0" data-open="news:${i + 1}">
         <span class="news-side__num">${String(i + 2).padStart(2, '0')}</span>
         <div class="news-side__body">
           <div class="news-side__title">${n.title}</div>
@@ -281,8 +282,8 @@
         <span class="news-side__arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${I.arrow}</svg></span>
       </div>`).join('');
 
-    $('#newsGrid').innerHTML = D.news.map(n => `
-      <article class="news-card reveal">
+    $('#newsGrid').innerHTML = D.news.map((n, i) => `
+      <article class="news-card reveal" role="button" tabindex="0" data-open="news:${i}">
         <div class="news-card__img"><img src="${n.img}" alt="" loading="lazy" /></div>
         <div class="news-card__body">
           <span class="news-card__cat">${n.cat}</span>

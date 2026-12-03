@@ -202,19 +202,16 @@
       <div class="container">
         <div class="contact-grid">
           <div class="contact-info reveal">
-            <div class="contact-map">
-              <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" aria-label="Mapa ng Mayantoc">
-                <rect width="400" height="300" fill="#F1EFE3"/>
-                <path d="M0,180 Q100,140 200,170 T400,150" stroke="#3A7A55" stroke-width="2" fill="none" opacity="0.35"/>
-                <path d="M0,220 Q150,200 250,230 T400,210" stroke="#3A7A55" stroke-width="1.5" fill="none" opacity="0.22"/>
-                <path d="M100,0 Q120,100 80,200 T120,300" stroke="#3A7A55" stroke-width="1.5" fill="none" opacity="0.16"/>
-                <path d="M280,0 Q260,120 300,220 T280,300" stroke="#3A7A55" stroke-width="1.5" fill="none" opacity="0.16"/>
-                <circle cx="200" cy="150" r="8" fill="#E3B54B"/>
-                <circle cx="200" cy="150" r="16" fill="none" stroke="#E3B54B" stroke-width="1.5" opacity="0.45"/>
-                <circle cx="200" cy="150" r="28" fill="none" stroke="#E3B54B" stroke-width="1" opacity="0.25"/>
-                <text x="200" y="185" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#24503A" letter-spacing="1.5">MAYANTOC</text>
-                <text x="200" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" font-weight="500" fill="#6E7B71" letter-spacing="1">TARLAC · PILIPINAS</text>
-              </svg>
+            <!-- Google Map ng Mayantoc, Tarlac (puwedeng i-zoom at i-drag) -->
+            <div class="contact-map contact-map--google" id="mapGoogle">
+              <iframe
+                title="Google Map ng Mayantoc, Tarlac"
+                src="https://www.google.com/maps?q=15.6198182,120.3786068&amp;z=14&amp;output=embed"
+                loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+            </div>
+            <div class="contact-map-actions">
+              <a class="btn btn--primary" href="https://www.google.com/maps/place/Mayantoc,+Tarlac/@15.6198182,120.3786068,14z" target="_blank" rel="noopener">Buksan sa Google Maps</a>
+              <a class="btn btn--ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=15.6198182,120.3786068" target="_blank" rel="noopener">Kunin ang direksyon</a>
             </div>
 
             <div class="contact-item">
@@ -358,17 +355,12 @@
     const D = MAY.DATA;
     const $ = (sel, root = document) => root.querySelector(sel);
 
-    /* =====================================================
-       SITE CONFIG — dito ang settings ng contact form
-       ===================================================== */
     const SITE_CONFIG = {
       contactForm: {
-        // Saan ipinapadala ang form. Default: FormSubmit (walang signup).
-        // Pwede ring palitan ng Formspree: "https://formspree.io/f/XXXXXXXX"
-        // Kapag "YOUR_FORM_ID" o blangko, email app na lang ng bisita ang bubukas.
-        formEndpoint: "https://formsubmit.co/ajax/hagokenneth@gmail.com",
+       
+        formEndpoint: "",
         // Dito pupunta ang mensahe kapag email app ang gagamitin (backup)
-        fallbackEmail: "hagokenneth@gmail.com",
+        fallbackEmail: "hagokenneth2004@gmail.com",
         subjectPrefix: "[Mayantoc Website] ",
         cooldownMs: 30000 // 30 segundo bago makapag-send ulit (iwas spam)
       }
@@ -445,6 +437,8 @@
       });
 
       function setStatus(text, type) {
+        const oldAlt = document.getElementById('formAlt');
+        if (oldAlt) oldAlt.remove();
         status.textContent = text;
         status.className = 'form-status' + (type ? ' ' + type : '');
       }
@@ -455,21 +449,46 @@
         submitBtn.querySelector('span').textContent = state ? 'Ipinapadala…' : 'Ipadala';
       }
 
-      // Backup: bubuksan ang email app ng bisita, nakalagay na ang mensahe at ang address
+      // Normal na JavaScript na paraan: ihahanda ang email at bibigyan ang bisita ng 3 pagpipilian
       function openMailtoFallback() {
         const name = fields.name.input.value.trim();
         const email = fields.email.input.value.trim();
-        const subject = fields.subject.input.value.trim();
+        const subject = CFG.subjectPrefix + fields.subject.input.value.trim();
         const message = fields.message.input.value.trim();
         const body = `Mula kay: ${name} (${email})\n\n${message}`;
-        const mailto = `mailto:${FALLBACK_EMAIL}?subject=${encodeURIComponent(CFG.subjectPrefix + subject)}&body=${encodeURIComponent(body)}`;
-        // Pansamantalang link na kini-click ng code: mas maaasahan sa iba't ibang browser
+        const q = 'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        const mailto = `mailto:${FALLBACK_EMAIL}?${q}`;
+        const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(FALLBACK_EMAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+        // Subukang buksan agad ang email app ng bisita
         const link = document.createElement('a');
         link.href = mailto;
         link.style.display = 'none';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+
+        // Panel ng mga pagpipilian — para sigurado kahit walang email app sa device
+        const old = document.getElementById('formAlt');
+        if (old) old.remove();
+        const alt = document.createElement('div');
+        alt.id = 'formAlt';
+        alt.className = 'form-alt';
+        alt.innerHTML =
+          '<div class="form-alt__title">Piliin kung paano ipapadala:</div>' +
+          '<div class="form-alt__btns">' +
+            '<a class="btn btn--primary" href="' + gmail + '" target="_blank" rel="noopener">Buksan sa Gmail</a>' +
+            '<a class="btn btn--ghost" href="' + mailto + '">Buksan ang email app</a>' +
+            '<button type="button" class="btn btn--ghost" id="copyMsgBtn">Kopyahin ang mensahe</button>' +
+          '</div>' +
+          '<p class="form-alt__note">Ipadala sa: <strong>' + FALLBACK_EMAIL + '</strong>. Pindutin ang Send sa email para maipadala.</p>';
+        status.insertAdjacentElement('afterend', alt);
+        document.getElementById('copyMsgBtn').addEventListener('click', () => {
+          const text = `Para kay: ${FALLBACK_EMAIL}\nPaksa: ${subject}\n\n${body}`;
+          const done = () => showToast('Nakopya na ang mensahe.');
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => showToast('Hindi makopya. Piliin at kopyahin nang mano-mano.'));
+          else { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(t); }
+        });
       }
 
       form.addEventListener('submit', e => {
@@ -502,13 +521,54 @@
         setSending(true);
         setStatus('', '');
 
+        function onSuccess() {
+          lastSent = Date.now();
+          form.reset();
+          Object.values(fields).forEach(f => f.input.closest('.form-group').classList.remove('invalid'));
+          setStatus('Salamat po! Naipadala na ang inyong mensahe. Sasagutin namin ito sa lalong madaling panahon.', 'success');
+          showToast('Matagumpay na naipadala ang mensahe.');
+        }
+
+        const W3_KEY = String(CFG.web3formsKey || '').trim();
+        if (W3_KEY) {
+          // Web3Forms — direktang email sa may-ari ng site, walang activation
+          fetch('https://api.web3forms.com/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              access_key: W3_KEY,
+              subject: CFG.subjectPrefix + fields.subject.input.value.trim(),
+              from_name: 'Mayantoc Website',
+              name: fields.name.input.value.trim(),
+              email: fields.email.input.value.trim(),
+              replyto: fields.email.input.value.trim(),
+              message: fields.message.input.value.trim()
+            })
+          })
+            .then(r => r.json().catch(() => ({})).then(res => ({ ok: r.ok && res.success === true, res, status: r.status })))
+            .then(out => {
+              setSending(false);
+              if (out.ok) { onSuccess(); return; }
+              console.warn('Web3Forms hindi tinanggap:', out.status, out.res);
+              setStatus('May problema sa pagpapadala. Bubuksan na lang ang inyong email app…', 'error');
+              openMailtoFallback();
+            })
+            .catch(err => {
+              console.warn('Web3Forms network error:', err);
+              setSending(false);
+              setStatus('Hindi maabot ang server. Bubuksan na lang ang inyong email app…', 'error');
+              openMailtoFallback();
+            });
+          return;
+        }
+
         const endpointReady = FORM_ENDPOINT && !FORM_ENDPOINT.includes('YOUR_FORM_ID');
 
         if (!endpointReady) {
           // Walang naka-set na online endpoint: email app ng bisita ang bubuksan
           setSending(false);
+          setStatus('Handa na ang inyong mensahe. Piliin sa ibaba kung paano ito ipapadala, tapos pindutin ang Send sa email.', 'success');
           openMailtoFallback();
-          setStatus('Bubuksan na ang inyong email app na nakahanda na ang mensahe. Pindutin lang ang Send doon para maipadala.', 'success');
           return;
         }
 
@@ -536,11 +596,19 @@
               setStatus('Salamat po! Naipadala na ang inyong mensahe. Sasagutin namin ito sa lalong madaling panahon.', 'success');
               showToast('Matagumpay na naipadala ang mensahe.');
             } else {
-              setStatus('May problema sa pagpapadala. Bubuksan na lang ang inyong email app…', 'error');
+              // Para sa may-ari ng site: tingnan ang console (F12) para makita ang eksaktong sagot ng FormSubmit
+              console.warn('Contact form hindi tinanggap:', response.status, result);
+              const why = String((result && (result.message || result.error)) || '');
+              if (/activat/i.test(why)) {
+                setStatus('Hindi pa aktibo ang online form ng website. Bubuksan muna ang inyong email app para maipadala ang mensahe…', 'error');
+              } else {
+                setStatus('May problema sa pagpapadala. Bubuksan na lang ang inyong email app…', 'error');
+              }
               openMailtoFallback();
             }
           })
-          .catch(() => {
+          .catch(err => {
+            console.warn('Contact form network error:', err);
             setSending(false);
             setStatus('Hindi maabot ang server. Bubuksan na lang ang inyong email app…', 'error');
             openMailtoFallback();
